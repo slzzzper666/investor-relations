@@ -34,6 +34,14 @@ jobs:
           NOTION_PARENT_ID: ${{ secrets.NOTION_PARENT_ID }}
           IR_SKIP_FINANCIALS: "1"   # 雲端 MOPS 財報又慢又被擋；財報改用已提交快取，部署由 ~46 分降到 ~5 分
         run: python site/build_data.py
+      # CI 不回寫 repo：沒這步則 S&P500 本益比（~10 分）與 Gemini 美股分析每次都從頭重做，拖慢籌碼頁上線
+      - uses: actions/cache@v4
+        with:
+          path: |
+            site/.sp500_pe.json
+            data/us_analysis
+          key: us-cache-${{ github.run_id }}
+          restore-keys: us-cache-
       - name: 建置美股財報資料（yfinance 財報 + Nasdaq 行事曆 + Gemini，分析走已提交快取不重燒額度）
         continue-on-error: true   # 美股是外部網路相依的新步驟；失敗也不可拖垮台股/總經部署
         env:

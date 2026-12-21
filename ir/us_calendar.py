@@ -121,7 +121,8 @@ def _clean_name(name: str) -> str:
     )
 
 
-def _fetch_nasdaq_day(session: requests.Session, d: date) -> list[dict]:
+def _fetch_nasdaq_day(session: requests.Session, d: date) -> list[dict] | None:
+    """回傳當日 rows；三次都失敗回 None（呼叫端據此判斷 Nasdaq 不可達）。"""
     for attempt in range(3):
         try:
             r = session.get(
@@ -135,7 +136,7 @@ def _fetch_nasdaq_day(session: requests.Session, d: date) -> list[dict]:
         except (requests.RequestException, json.JSONDecodeError) as e:
             log.warning("Nasdaq 行事曆 %s 第 %d 次失敗：%s", d, attempt + 1, e)
             time.sleep(2)
-    return []
+    return None
 
 
 def _session_code(nasdaq_time: str) -> str:
@@ -175,6 +176,10 @@ def fetch_calendar(start: date, end: date) -> list[UsEarning]:
     while d <= end:
         if d.weekday() < 5:
             rows = _fetch_nasdaq_day(session, d)
+            if rows is None:
+                # GitHub Actions 機房 IP 被 Nasdaq 擋，逐日重試每次白燒 ~20 分鐘、拖慢籌碼頁上線
+                log.warning("Nasdaq 行事曆 %s 完全連不上，視為被擋，略過其餘日期", d)
+                break
             events.extend(_rows_to_earnings(rows, d, sp500))
             time.sleep(0.6)
         d += timedelta(days=1)
